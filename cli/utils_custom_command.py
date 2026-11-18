@@ -773,7 +773,7 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
         if self.user is None:
             call_command("start")
             sys.exit()
-            
+
         if self.user.employee_users.role not in self.permissions:
             create_permission_denied_message()
             call_command("start")

@@ -16,10 +16,10 @@
 
 <p align="center">
     <a href="https://www.djangoproject.com">
-    <img src="https://img.shields.io/badge/Django-4.0+-092E20?style=flat&logo=django&logoColor=white" alt="django-badge">
+    <img src="https://img.shields.io/badge/Django-5.0.4-092E20?style=flat&logo=django&logoColor=white" alt="django-badge">
   </a>
-    <a href="https://www.django-rest-framework.org/">
-    <img src="https://img.shields.io/badge/DRF-3.13.1-a30000?style=flat" alt="drf-badge">
+    <a href="https://sentry.io">
+    <img src="https://img.shields.io/badge/Sentry-1.45.0-362D59?style=flat&logo=sentry&logoColor=white" alt="sentry-badge">
   </a>
 </p>
 
@@ -78,11 +78,7 @@ ou
 
 15. `SENTRY_DSN` peut rester vide : la surveillance d'erreurs est alors désactivée.
 
-### Migrations et données de démonstration
-
-16. `python manage.py makemigrations`
-17. `python manage.py migrate`
-18. `python manage.py data_create_employees` puis `data_create_clients`,
+16. `python manage.py data_create_employees` puis `data_create_clients`,
     `data_create_contracts`, `data_create_events`
 
 **Option 1:**
@@ -90,9 +86,9 @@ Démarrer le programme avec la commande : `python manage.py start` et connectez-
 
   |   **Employee email**    |    Password     |  Role  |
   |:-----------------------:|:---------------:|:------:|
-  |jason.jefferson@mail.com |  TestPassw0rd!  |   SA   |
-  |   tara.nguyen@mail.com  |  TestPassw0rd!  |   SU   |
-  |jennifer.white@mail.com  |  TestPassw0rd!  |   MA   |
+  |   megan.chang@mail.com  |  TestPassw0rd!  |   SA   |
+  |  robert.green@mail.com  |  TestPassw0rd!  |   SU   |
+  |     ana.smith@mail.com  |  TestPassw0rd!  |   MA   |
 
 **Option 2:**
 
@@ -142,4 +138,30 @@ Les secrets — identifiants de base de données, `SECRET_KEY` Django, clé de s
 
 Des versions antérieures de ce dépôt contenaient ces valeurs en dur. Elles ont toutes été remplacées. Celles qui subsistent dans l'historique git ne donnent accès à aucune ressource.
 
-L'historique n'a volontairement pas été réécrit. Une éécriture ne supprime ni les commits orphelins que GitHub conserve, ni les clones et forks antérieurs; elle nettoie la trace sans révoquer quoi que ce soit. La mesure qui protège est le remplacement des secrets, qui a été effectué.
+L'historique n'a volontairement pas été réécrit. Une réécriture ne supprime ni les commits orphelins que GitHub conserve, ni les clones et forks antérieurs; elle nettoie la trace sans révoquer quoi que ce soit. La mesure qui protège est le remplacement des secrets, qui a été effectué.
+
+## Journalisation et supervision
+
+Les erreurs et les événements métier sont remontés à [Sentry](https://sentry.io).
+
+`cli/utils_sentry.py` expose `log_action`, qui attribue chaque événement à son
+auteur : adresse e-mail du collaborateur connecté, rôle en étiquette, et données
+propres à l'action en contexte.
+
+Trois événements métier sont journalisés :
+
+| Événement        | Déclencheur                              |
+|------------------|------------------------------------------|
+|`Employee created`| création d'un collaborateur              |
+|`Employee updated`| modification d'un collaborateur          |
+|`Contract signed` | passage d'un contrat de brouillon a signé|
+
+La signature n'est émise que sur la **transition** : modifier un contrat déjà
+signé ne produit aucun événement.
+
+Les exceptions inattendues sont capturées dans `EpicEventsCommand.handle()`,
+point de passage unique de toutes les commandes. L'utilisateur voit un message
+neutre, la trace complète part vers Sentry, et lorsque `DEBUG` vaut `True` elle
+s'affiche aussi dans le terminal.
+
+Si `SENTRY_DSN` est vide, l'application fonctionne normalement sans rien émettre.
