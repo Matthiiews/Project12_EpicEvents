@@ -131,7 +131,7 @@ class Command(EpicEventsCommand):
     def get_available_fields(self):
         self.available_fields = {
             "E": {
-                "method": self.email_input,
+                "method": self.employee_email_input,
                 "params": {"label": "Employee Email"},
                 "label": "employee_email",
             },
@@ -180,12 +180,12 @@ class Command(EpicEventsCommand):
     @transaction.atomic
     def make_changes(self, data):
         employee_email = data.pop("employee_email", None)
-        employee = Employee.objects.filter(user__email=employee_email).first()
 
         if employee_email:
-            event = self.object
-            event.employee = employee
-            event.save()
+            employee = Employee.objects.filter(
+              user__email=employee_email).first()
+            self.object.employee = employee
+            self.object.save()
 
         self.queryset.filter(pk=self.object.pk).update(**data)
 

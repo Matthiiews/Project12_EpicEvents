@@ -6,6 +6,7 @@ from django.core.management import call_command
 
 from accounts.models import Employee
 
+from cli.utils_sentry import log_action
 from cli.utils_custom_command import EpicEventsCommand
 from cli.utils_tables import create_queryset_table
 from cli.utils_messages import create_error_message, create_success_message
@@ -107,7 +108,11 @@ class Command(EpicEventsCommand):
         self.fields = ["email", "first_name", "last_name", "role"]
 
         create_success_message("Employee", "created")
-        self.update_table.append([f"Email: , {self.object.user.email}"])
+        log_action(
+          "Employee created", self.user, new_employee=self.object.user.email,
+          new_role=self.object.get_role_display())
+        self.update_table.append([
+          "Email: ", self.object.user.email])
         super().collect_changes()
 
     def go_back(self):

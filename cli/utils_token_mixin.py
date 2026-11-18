@@ -170,7 +170,7 @@ class JWTTokenMixin:
             if user_id is not None:
                 self.user = UserModel.objects.filter(id=user_id).first()
                 return self.user
-        except:
+        except Exception:
             create_token_error_message("There is a problem with the token")
             return None
 

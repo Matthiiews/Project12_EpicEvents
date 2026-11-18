@@ -51,8 +51,39 @@ ou
 8. `python3 -m venv venv`
 9. `. venv/bin/activate` on MacOS and Linux `venv\Scripts\activate` on Windows
 10. `pip install -r requirements.txt`
-11. `python manage.py makemigrations`
-12. `python manage.py migrate`
+
+### Configuration de la base de données
+
+ 11. Créez la base et le rôle applicatif dans PostgreSQL :
+
+    `psql -U postgres`
+    `CREATE DATABASE epicevents;`
+    `CREATE ROLE epicevents_app WITH LOGIN CREATEDB;`
+    `\password epicevents_app`
+    `GRANT ALL PRIVILEGES ON DATABASE epicevents TO epicevents_app;`
+    `\q`
+
+    `\password` demande le mot de passe de façon interactive : il n'apparaît
+    ni dans l'historique du shell, ni dans les journaux du serveur.
+    `CREATEDB` est nécessaire pour que Django puisse créer la base de test.
+
+### Variables d'environnement
+
+12. Copiez le modèle : `cp .env_example .env`
+13. Renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD` avec les valeurs de l'étape 11.
+14. Générez les deux clés secrètes :
+
+    `python -c "from django.core.management.utils import get_random_secret_key as g; print('SECRET_KEY=' + g())" >> .env`
+    `python -c "import secrets; print('TOKEN_SECRET_KEY=' + secrets.token_urlsafe(48))" >> .env`
+
+15. `SENTRY_DSN` peut rester vide : la surveillance d'erreurs est alors désactivée.
+
+### Migrations et données de démonstration
+
+16. `python manage.py makemigrations`
+17. `python manage.py migrate`
+18. `python manage.py data_create_employees` puis `data_create_clients`,
+    `data_create_contracts`, `data_create_events`
 
 **Option 1:**
 Démarrer le programme avec la commande : `python manage.py start` et connectez-vous avec l'un de ces e-mails :
@@ -104,3 +135,11 @@ Cette image illustre la création d'un client.
 Pour mettre à jour une instance de modèle, une petite table affiche tous les détails de l'instance du modèle. L'employé peut choisir, d'un à plusieurs, les champs qu'il souhaite mettre à jour.
 Les données mises à jour seront affichées immédiatement après la mise à jour de l'instance du modèle.
 ![update](/IMG/EpicEvents_updateContract.PNG)
+
+## Sécurité
+
+Les secrets — identifiants de base de données, `SECRET_KEY` Django, clé de signature des jetons JWT, DSN Sentry — sont lus depuis un fichier `.env` non versionné. Le modèle `.env_example` documente les clés attendues ; le projet refuse de démarrer si l'une d'elles est absente.
+
+Des versions antérieures de ce dépôt contenaient ces valeurs en dur. Elles ont toutes été remplacées. Celles qui subsistent dans l'historique git ne donnent accès à aucune ressource.
+
+L'historique n'a volontairement pas été réécrit. Une éécriture ne supprime ni les commits orphelins que GitHub conserve, ni les clones et forks antérieurs; elle nettoie la trace sans révoquer quoi que ce soit. La mesure qui protège est le remplacement des secrets, qui a été effectué.

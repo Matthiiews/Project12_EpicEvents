@@ -1,21 +1,27 @@
 import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+import sentry_sdk
+import traceback
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, call_command
 from django.core.validators import validate_email
 from django.utils.timezone import make_aware
+from django.conf import settings
 
 from cli.utils_menu import BOLD, ENDC, style_text_display, BLUE
 from cli.utils_messages import (
     create_invalid_error_message,
     create_permission_denied_message,
     create_info_message,
+    create_unexpected_error_message,
+    create_does_not_exists_message,
 )
 from cli.utils_tables import create_pretty_table
 from cli.utils_token_mixin import JWTTokenMixin
+from accounts.models import Employee
 
 
 class EpicEventsCommand(JWTTokenMixin, BaseCommand):
@@ -326,6 +332,33 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
             value = cls.email_input(label, required)
 
         return value
+
+    @classmethod
+    def employee_email_input(cls, label, required=True):
+        """
+        Récupère l'adresse e-mail d'un employé et n'accepte que celle d'un
+        employé existant en base de données.
+
+        Contrairement à 'email_input' qui ne valide que le format, cette
+        méthode garantit que la valeur retournée correspond à un employé
+        réel. Elle évite d'affecter 'None' à une clé étrangère non nullable.
+
+        Args :
+            - label (str) : Le libellé à afficher à côté de la demande de
+            saisie.
+            - required (bool, facultatif) : Indique si le champ de saisie est
+            obligatoire. Par défaut, True.
+
+        Returns :
+            - email : L'adresse e-mail d'un employé existant.
+        """
+        email = cls.email_input(label, required)
+
+        while not Employee.objects.filter(user__email=email).exists():
+            create_does_not_exists_message("Employee")
+            email = cls.email_input(label, required)
+
+        return email
 
     @classmethod
     def password_input(cls, label, required=True):
@@ -737,18 +770,31 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
         """
         super().handle(*args, **options)
 
+        if self.user is None:
+            call_command("start")
+            sys.exit()
+            
         if self.user.employee_users.role not in self.permissions:
             create_permission_denied_message()
             call_command("start")
             sys.exit()
 
-        if self.action == "LIST":
-            self.list()
-        elif self.action == "LIST_FILTER":
-            self.list_filter()
-        elif self.action == "CREATE":
-            self.create()
-        elif self.action == "UPDATE":
-            self.update()
-        elif self.action == "DELETE":
-            self.delete()
+        try:
+            if self.action == "LIST":
+                self.list()
+            elif self.action == "LIST_FILTER":
+                self.list_filter()
+            elif self.action == "CREATE":
+                self.create()
+            elif self.action == "UPDATE":
+                self.update()
+            elif self.action == "DELETE":
+                self.delete()
+        except Exception as error:
+            sentry_sdk.capture_exception(error)
+            create_unexpected_error_message()
+
+            if settings.DEBUG:
+                traceback.print_exc()
+
+            sys.exit(1)

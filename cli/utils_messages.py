@@ -65,6 +65,17 @@ def create_permission_denied_message():
     print()
 
 
+def create_unexpected_error_message():
+    """
+    Affiche un message d'erreur inattendue, sans détail technique.
+    """
+    print()
+    style_text_display(
+        f"{'':^2} An unexpected error occurred. It has been reported !",
+        color=RED, bold=True)
+    print()
+
+
 def create_info_message(text):
     """
     Affiche un message d'information donné.

@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.core.management import call_command
 
+from cli.utils_sentry import log_action
 from cli.utils_custom_command import EpicEventsCommand
 from cli.utils_tables import create_queryset_table, create_pretty_table
 from cli.utils_messages import (
@@ -112,7 +113,7 @@ class Command(EpicEventsCommand):
     def get_available_fields(self):
         self.available_fields = {
             "E": {
-                "method": self.email_input,
+                "method": self.employee_email_input,
                 "params": {"label": "Employee Email"},
                 "label": "employee_email",
             },
@@ -151,15 +152,16 @@ class Command(EpicEventsCommand):
 
     @transaction.atomic
     def make_changes(self, data):
+        self.was_signed = self.object.state == Contract.SIGNED
         employee_email = data.pop("employee_email", None)
-        employee = Employee.objects.filter(user__email=employee_email).first()
 
         if employee_email:
-            contract = self.object
-            contract.employee = employee
-            contract.save()
+            employee = Employee.objects.filter(
+              user__email=employee_email).first()
+            self.object.employee = employee
+            self.object.save()
 
-        self.queryset.filter(pk=self.object.client).update(**data)
+        self.queryset.filter(pk=self.object.pk).update(**data)
 
         # Actualise l'objet depuis la base de données.
         self.object.refresh_from_db()
@@ -170,8 +172,17 @@ class Command(EpicEventsCommand):
         self.fields = ["total", "paid_amount", "rest_amount", "state"]
 
         create_success_message("Contract", "updated")
-        self.update_table.append([f"Client: ", self.object.client.email])
-        self.update_table.append([f"Employee: ", self.object.employee.user.email])
+
+        if not self.was_signed and self.object.state == Contract.SIGNED:
+            log_action(
+              "Contract signed", self.user,
+              contract_id=self.object.pk,
+              client=self.object.client.email,
+              total_costs=str(self.object.total_costs))
+
+        self.update_table.append(["Client: ", self.object.client.email])
+        self.update_table.append(
+            ["Employee: ", self.object.employee.user.email])
         super().collect_changes()
 
     def go_back(self):
