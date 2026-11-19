@@ -109,7 +109,7 @@ class Command(EpicEventsCommand):
             user__email=data["employee"]).first()
         contract = Contract.objects.filter(
             client__email=data["client"], state=Contract.SIGNED).first()
-        
+
         if not contract:
             create_does_not_exists_message("Signed contract")
             call_command("event_create")

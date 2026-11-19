@@ -200,11 +200,11 @@ class Command(EpicEventsCommand):
         create_success_message("Event", "updated")
 
         self.update_table.append(
-            [f"Client: ", self.object.contract.client.email])
+            ["Client: ", self.object.contract.client.email])
         self.update_table.append(
-            [f"Employee: ", self.object.employee.user.email])
+            ["Employee: ", self.object.employee.user.email])
         self.update_table.append(
-            [f"Date: ", self.object.date.strftime("%d/%m/%Y")])
+            ["Date: ", self.object.date.strftime("%d/%m/%Y")])
         super().collect_changes()
 
     def go_back(self):

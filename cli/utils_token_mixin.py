@@ -62,8 +62,9 @@ class JWTTokenMixin:
         accordées.
     """
     help = (
-        "Mixin pour générer un jeton JWT, valider le jeton, récupérer l'utilisateur correspondant"
-        "et gérer la connexion en l'absence de jeton. Le jeton sera enregistré dans un fichier : token.txt"
+        "Mixin pour générer un jeton JWT, valider le jeton, récupérer"
+        "l'utilisateur correspondant et gérer la connexion en l'absence"
+        "de jeton. Le jeton sera enregistré dans un fichier : token.txt"
     )
     token = None
     payload = None
@@ -106,7 +107,8 @@ class JWTTokenMixin:
             )
         """
         # Valider les paramètres d'entrée.
-        if not isinstance(user_id, int) or not isinstance(email, str) or not email:
+        if not isinstance(user_id, int) or not isinstance(
+          email, str) or not email:
             raise ValueError("Invalid user_id or email")
 
         now = datetime.datetime.utcnow()

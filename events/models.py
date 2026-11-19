@@ -43,7 +43,8 @@ class Event(models.Model):
             MinValueValidator(
                 1,
                 _(
-                    "Impossible to create an event with the number of guests less than 1 guest."))],
+                    "Impossible to create an event with the number of "
+                    "guests less than 1 guest."))],
         verbose_name=_("number of guests"))
     notes = models.TextField(verbose_name=_("notes for the event"))
 

@@ -131,9 +131,9 @@ class Command(EpicEventsCommand):
         self.fields = ["total", "paid_amount", "rest_amount", "state"]
 
         create_success_message("Contract", "created")
-        self.update_table.append([f"Client: ", self.object.client.email])
+        self.update_table.append(["Client: ", self.object.client.email])
         self.update_table.append(
-            [f"Employee: ", self.object.employee.user.email])
+            ["Employee: ", self.object.employee.user.email])
         super().collect_changes()
 
     def go_back(self):
