@@ -43,10 +43,11 @@ class EpicEventsTestCase(TestCase):
         )
 
     @staticmethod
-    def create_client(employee, email="client.test@mail.com"):
+    def create_client(employee, email="client.test@mail.com",
+                      last_name="Dupont"):
         return Client.objects.create(
           employee=employee, email=email,
-          first_name="Clara", last_name="Dupont",
+          first_name="Clara", last_name=last_name,
           phone="0601020304", company_name="Entreprise Test"
         )
 
@@ -59,10 +60,10 @@ class EpicEventsTestCase(TestCase):
         )
 
     @staticmethod
-    def create_event(contract, employee, name="Evenemlent test"):
+    def create_event(contract, employee, name="Evenement test"):
         return Event.objects.create(
           contract=contract, employee=employee,
-          date=timezone.now(), name=name, location="Paris", max_quests=50, note="Notes"
+          date=timezone.now(), name=name, location="Paris", max_guests=50, notes="Notes"
         )
 
 
