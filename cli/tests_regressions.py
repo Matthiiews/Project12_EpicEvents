@@ -7,6 +7,9 @@ from accounts.management.commands.client_update import (
 from accounts.models import Client, Employee
 from cli.utils_custom_command import EpicEventsCommand
 from cli.utils_tests import EpicEventsTestCase
+from contracts.models import Contract
+from events.management.commands.event_create import (
+  Command as EventCreate)
 from events.models import Event
 
 
@@ -176,3 +179,69 @@ class EmployeeLookupRegressionTests(EpicEventsTestCase):
         self.assertEqual(result, "commercial@mail.com")
         self.assertEqual(email_input.call_count, 2)
         message.assert_called_once_with("Employee")
+
+
+class EventCreationScopeRegressionTests(EpicEventsTestCase):
+    """
+    Non-régression : création d'événement hors périmètre.
+
+    event_create interrogeait Client.objects et Employee.objects, les
+    managers globaux. Un commercial pouvait donc créer un événement sur
+    le client d'un autre commercial dès lors que ce client avait un
+    contrat signé, et désigner comme « support » n'importe quel employé.
+    Le cahier des charges limite cette action à « un de leurs clients
+    qui a signé un contrat », le support étant un membre du département
+    support.
+    """
+
+    def setUp(self):
+        self.employee = self.create_employee(
+            role=Employee.SALES, email="mien@mail.com")
+        self.other = self.create_employee(
+            role=Employee.SALES, email="autre@mail.com")
+        self.support = self.create_employee(
+            role=Employee.SUPPORT, email="support@mail.com")
+
+        self.my_client = self.create_client(
+            self.employee, email="mon.client@mail.com")
+        self.their_client = self.create_client(
+            self.other, email="leur.client@mail.com")
+
+        self.create_contract(
+            self.my_client, self.employee, state=Contract.SIGNED)
+        self.create_contract(
+            self.their_client, self.other, state=Contract.SIGNED)
+
+    def build_command(self):
+        command = EventCreate()
+        command.user = self.employee.user
+        command.get_queryset()
+        return command
+
+    def test_only_my_own_clients_are_offered(self):
+        command = self.build_command()
+
+        self.assertIn(self.my_client, command.client)
+        self.assertNotIn(self.their_client, command.client)
+
+    def test_another_employees_client_cannot_be_reached_by_email(self):
+        command = self.build_command()
+
+        self.assertIsNone(
+            command.client.filter(email=self.their_client.email).first())
+
+    def test_a_client_without_a_signed_contract_is_not_offered(self):
+        draft_client = self.create_client(
+            self.employee, email="brouillon@mail.com")
+        self.create_contract(
+            draft_client, self.employee, state=Contract.DRAFT)
+
+        command = self.build_command()
+
+        self.assertNotIn(draft_client, command.client)
+
+    def test_only_support_employees_can_be_assigned(self):
+        command = self.build_command()
+
+        self.assertIn(self.support, command.employee)
+        self.assertNotIn(self.other, command.employee)

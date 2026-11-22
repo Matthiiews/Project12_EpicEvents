@@ -64,6 +64,7 @@ class Command(EpicEventsCommand):
         self.employee = (Employee.objects.select_related("user")
                          .only("user__email").filter(role="SU"))
         self.client = Client.objects.filter(
+            employee__user=self.user,
             contract_clients__state="S").only("email")
 
     def get_instance_data(self):
@@ -104,10 +105,11 @@ class Command(EpicEventsCommand):
     def make_changes(self, data):
         validated_data = dict()
 
-        client = Client.objects.filter(email=data["client"]).first()
-        employee = Employee.objects.filter(
+        client = self.client.filter(email=data["client"]).first()
+        employee = self.employee.filter(
             user__email=data["employee"]).first()
         contract = Contract.objects.filter(
+            client__employee__user=self.user,
             client__email=data["client"], state=Contract.SIGNED).first()
 
         if not contract:
