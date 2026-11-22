@@ -1,11 +1,16 @@
+import os
+import shutil
+import tempfile
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 
 from accounts.models import Client, Employee
 from contracts.models import Contract
 from events.models import Event
+from cli.utils_token_mixin import JWTTokenMixin
 
 
 UserModel = get_user_model()
@@ -13,6 +18,8 @@ UserModel = get_user_model()
 PASSWORD = "TestPassw0rd!"
 
 
+@override_settings(
+  PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class EpicEventsTestCase(TestCase):
     """
     Classe de base pour les tests du projet.
@@ -21,6 +28,10 @@ class EpicEventsTestCase(TestCase):
     dont les valeurs par défaut peuvent être surchargées.
     Django encadre chaque test dans une transaction annulée à la fin :
     les objets créés ici ne subsistent pas d'un test à l'autre.
+    Le hachage des mots de passe est remplacé par MD5 pendant les tests seulement.
+    Le réglage de production n'est pas touché : chaque create_user coûtait sinon
+    plusieurs centaines de milliers
+    d'itérations PBKDF2, ce qui dominait le temps d'exécution.
     """
 
     @staticmethod
@@ -53,3 +64,53 @@ class EpicEventsTestCase(TestCase):
           contract=contract, employee=employee,
           date=timezone.now(), name=name, location="Paris", max_quests=50, note="Notes"
         )
+
+
+class FakeCommand(JWTTokenMixin):
+    """
+    Double de test du mixin de jeton.
+
+    Le mixin est conçu pour être greffé sur une BaseCommand Django : il écrit sur
+    self.stdout et, dès qu'un jeton est invalide, il relance un dialogue de connexion
+    au clavier. Ce double remplace login() par une version silencieuse qui compte ses
+    appels.
+
+    relogin_user simule une reconnexion réussie.
+    C'est indispensable sur le chemin du jeton invalide : verify_token() y rappelle
+    get_user(), qui rappelle verify_token()... La récursion ne s'arrête que lorsqu'un
+    jeton valide devient enfin disponible.
+    """
+
+    def __init__(self, relogin_user=None):
+        self.login_calls = 0
+        self.relogin_user = relogin_user
+
+    def login(self):
+        self.login_calls += 1
+
+        if self.relogin_user is not None:
+            self.token = self.generate_token(
+              self.relogin_user.pk, self.relogin_user.email)
+
+
+class JWTTokenTestCase(EpicEventsTestCase):
+    """
+    Socle commun des tests qui manipulent un jeton.
+
+    Redirige settings.JWT_PATH vers un fichier temporaire, détruit à la fin de chaque
+    test, afin que la suite ne touche jamais au vrai
+    cli/token.txt. addCleanup garantit ce nettoyage même si le test
+    échoue.
+    """
+
+    def setUp(self):
+        token_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, token_dir, True)
+
+        override = override_settings(
+          JWT_PATH=os.path.join(token_dir, "token.txt"))
+        override.enable()
+        self.addCleanup(override.disable)
+
+        self.employee = self.create_employee()
+        self.user = self.employee.user

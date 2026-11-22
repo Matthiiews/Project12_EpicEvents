@@ -1,70 +1,15 @@
 import datetime
-import os
-import shutil
-import tempfile
 
 import jwt
 
-
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import override_settings
 
-from cli.utils_tests import EpicEventsTestCase, PASSWORD
-from cli.utils_token_mixin import JWTTokenMixin, TOKEN_SECRET_KEY
+from cli.utils_tests import FakeCommand, JWTTokenTestCase, PASSWORD
+from cli.utils_token_mixin import TOKEN_SECRET_KEY
 
 
 UserModel = get_user_model()
-
-
-class FakeCommand(JWTTokenMixin):
-    """
-    Double de test du mixin de jeton.
-
-    Le mixin est conçu pour être greffé sur une BaseCommand Django : il
-    écrit sur self.stdout et, dès qu'un jeton est invalide, il relance un
-    dialogue de connexion au clavier. Ce double remplace login() par une
-    version silencieuse qui compte ses appels.
-
-    relogin_user simule une reconnexion réussie. C'est indispensable sur
-    le chemin du jeton invalide : verify_token() y rappelle get_user(),
-    qui rappelle verify_token()... La récursion ne s'arrête que lorsqu'un
-    jeton valide devient enfin disponible.
-    """
-
-    def __init__(self, relogin_user=None):
-        self.login_calls = 0
-        self.relogin_user = relogin_user
-
-    def login(self):
-        self.login_calls += 1
-
-        if self.relogin_user is not None:
-            self.token = self.generate_token(
-              self.relogin_user.pk, self.relogin_user.email
-            )
-
-
-class JWTTokenTestCase(EpicEventsTestCase):
-    """
-    Socle commun des tests de jeton.
-
-    Redirige settings.JWT_PATH vers un fichier temporaire, détruit à la
-    fin de chaque test, afin que la suite ne touche jamais au vrai
-    cli/token.txt. addCleanup garantit ce nettoyage même si le test échoue.
-    """
-
-    def setUp(self):
-        token_dir = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, token_dir, True)
-
-        override = override_settings(
-          JWT_PATH=os.path.join(token_dir, "token.txt"))
-        override.enable()
-        self.addCleanup(override.disable)
-
-        self.employee = self.create_employee()
-        self.user = self.employee.user
 
 
 class GenerateTokenTests(JWTTokenTestCase):
