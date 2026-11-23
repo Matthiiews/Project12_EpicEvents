@@ -158,7 +158,7 @@ class Command(EpicEventsCommand):
         self.update_table.append(
             ["Client: ", self.object.contract.client.email])
         self.update_table.append(
-            ["Employee: ", self.object.employee.user.email])
+            ["Employee: ", self.object.employee_email])
         self.update_table.append(
             ["Date: ", self.object.date.strftime("%d/%m/%Y")])
         super().collect_changes()

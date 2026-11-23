@@ -90,7 +90,7 @@ class Command(EpicEventsCommand):
         self.stdout.write()
         event_table = [
             ["Client: ", self.object.contract.client.email],
-            ["Employee: ", self.object.employee.user.email],
+            ["Employee: ", self.object.employee_email],
             ["Date: ", self.object.date.strftime("%d/%m/%Y")],
             ["Name: ", self.object.name],
             ["Location: ", self.object.location],

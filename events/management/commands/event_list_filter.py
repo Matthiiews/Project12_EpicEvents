@@ -80,8 +80,7 @@ class Command(EpicEventsCommand):
                 "name": event.name,
                 "location": event.location,
                 "max_guests": event.max_guests,
-                "employee":
-                    f"{event.employee.get_full_name} ({event.employee.role})",
+                "employee": event.employee_label,
             }
             table_data[f"Event {event.id}"] = event_data
 

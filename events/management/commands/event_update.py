@@ -83,10 +83,7 @@ class Command(EpicEventsCommand):
             }
 
             if is_manager:
-                event_data["employee"] = (
-                  f"{event.employee.get_full_name} "
-                  f"({event.employee.role})"
-                )
+                event_data["employee"] = event.employee_label
 
             table_data[f"Event {event.id}"] = event_data
 
@@ -112,7 +109,7 @@ class Command(EpicEventsCommand):
         self.stdout.write()
         event_table = [
             ["Client: ", self.object.contract.client.email],
-            ["[E]mployee: ", self.object.employee.user.email],
+            ["[E]mployee: ", self.object.employee_email],
             ["[D]ate: ", self.object.date.strftime("%d/%m/%Y")],
             ["[N]ame: ", self.object.name],
             ["[L]ocation: ", self.object.location],
@@ -202,7 +199,7 @@ class Command(EpicEventsCommand):
         self.update_table.append(
             ["Client: ", self.object.contract.client.email])
         self.update_table.append(
-            ["Employee: ", self.object.employee.user.email])
+            ["Employee: ", self.object.employee_email])
         self.update_table.append(
             ["Date: ", self.object.date.strftime("%d/%m/%Y")])
         super().collect_changes()

@@ -27,10 +27,13 @@ class Event(models.Model):
     associé.
     """
 
+    NO_SUPPORT = "-- no support assigned --"
+
     contract = models.ForeignKey("contracts.Contract", on_delete=models.CASCADE,
                                  related_name="event_contract",
                                  verbose_name=_("contract for event"))
-    employee = models.ForeignKey("accounts.Employee", on_delete=models.CASCADE,
+    employee = models.ForeignKey("accounts.Employee", on_delete=models.SET_NULL,
+                                 null=True, blank=True,
                                  related_name="event_employees",
                                  verbose_name=_("employee for event"))
     date = models.DateTimeField(default=timezone.now,
@@ -48,8 +51,28 @@ class Event(models.Model):
         verbose_name=_("number of guests"))
     notes = models.TextField(verbose_name=_("notes for the event"))
 
+    @property
+    def employee_label(self):
+        """
+        Nom et rôle du support, ou une mention explicite s'il n'y en a pas.
+        """
+        if self.employee is None:
+            return self.NO_SUPPORT
+
+        return f"{self.employee.get_full_name} ({self.employee.role})"
+
+    @property
+    def employee_email(self):
+        """
+        Adresse du support, ou une mention explicite s'il n'y en a pas.
+        """
+        if self.employee is None:
+            return self.NO_SUPPORT
+
+        return self.employee.user.email
+
     def __str__(self):
         """
         String representation of Event object.
         """
-        return f"{self.name} ({self.employee.user.email})"
+        return f"{self.name} ({self.employee_email})"
