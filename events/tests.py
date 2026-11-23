@@ -1,5 +1,6 @@
 import contextlib
 import io
+from unittest import mock
 
 from django.utils import timezone
 
@@ -9,6 +10,8 @@ from contracts.models import Contract
 from events.management.commands.event_list_filter import (
   Command as EventListFilter)
 from events.models import Event
+
+MODULE = "events.management.commands.event_list_filter"
 
 
 class EventWithoutSupportTests(EpicEventsTestCase):
@@ -74,3 +77,70 @@ class EventWithoutSupportTests(EpicEventsTestCase):
             command.get_instance_data()
 
         self.assertIn(Event.NO_SUPPORT, sortie.getvalue())
+
+
+class EventFilterTests(EpicEventsTestCase):
+    """
+    Le cahier des charges demande deux vues distinctes : l'équipe support
+    affiche « uniquement les événements qui leur sont attribués », la
+    gestion affiche « tous les événements qui n'ont pas de support
+    associé ». La gestion n'avait pas accès au filtrage, et le périmètre
+    était le même pour tous les rôles.
+    """
+
+    def setUp(self):
+        self.sales = self.create_employee(
+            role=Employee.SALES, email="commercial@mail.com")
+        self.support = self.create_employee(
+            role=Employee.SUPPORT, email="support@mail.com")
+        self.other_support = self.create_employee(
+            role=Employee.SUPPORT, email="autre.support@mail.com")
+        self.management = self.create_employee(
+            role=Employee.MANAGEMENT, email="gestion@mail.com")
+
+        client = self.create_client(self.sales)
+        contract = self.create_contract(
+            client, self.sales, state=Contract.SIGNED)
+
+        self.mine = self.create_event(contract, self.support, name="Le mien")
+        self.others = self.create_event(
+            contract, self.other_support, name="Celui d'un autre")
+        self.orphan = Event.objects.create(
+          contract=contract, employee=None, date=timezone.now(),
+          name="sans support", location="Paris", max_guests=10,
+          notes="Notes")
+
+    def filtered(self, employee):
+        command = EventListFilter()
+        command.user = employee.user
+        command.get_queryset()
+
+        return set(command.get_user_queryset())
+
+    def allowed_to_filter(self, employee):
+        command = EventListFilter(stdout=io.StringIO())
+        command.user = employee.user
+
+        with (
+            mock.patch(f"{MODULE}.call_command"),
+            mock.patch(f"{MODULE}.create_permission_denied_message") as denied,
+        ):
+            with contextlib.suppress(SystemExit):
+                command.user_choice({"filter": "Y"})
+
+        return not denied.called
+
+    def test_support_sees_only_the_events_assigned_to_it(self):
+        self.assertEqual(self.filtered(self.support), {self.mine})
+
+    def test_management_sees_only_the_events_without_support(self):
+        self.assertEqual(self.filtered(self.management), {self.orphan})
+
+    def test_support_is_allowed_to_filter(self):
+        self.assertTrue(self.allowed_to_filter(self.support))
+
+    def test_management_is_allowed_to_filter(self):
+        self.assertTrue(self.allowed_to_filter(self.management))
+
+    def test_sales_is_not_allowed_to_filter(self):
+        self.assertFalse(self.allowed_to_filter(self.sales))

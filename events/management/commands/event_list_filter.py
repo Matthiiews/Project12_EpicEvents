@@ -94,7 +94,7 @@ class Command(EpicEventsCommand):
             ("Y", "N"), "Do you want to filter your events? [Y]es or [N]o")}
 
     def user_choice(self, choice):
-        if choice["filter"] == "Y" and self.user.employee_users.role == "SU":
+        if choice["filter"] == "Y" and self.user.employee_users.role in ["SU", "MA"]:
             self.stdout.write()
             return
         elif choice["filter"] == "Y":
@@ -134,6 +134,17 @@ class Command(EpicEventsCommand):
         return selected_fields, order
 
     def get_user_queryset(self):
+        """
+        Restreint la liste au besoin propre à chaque rôle.
+
+        Le cahier des charges demande que l'équipe support puisse
+        afficher uniquement les événements qui lui sont attribués, et que
+        la gestion puisse afficher tous les événements qui n'ont pas de
+        support associé.
+        """
+        if self.user.employee_users.role == "MA":
+            return self.queryset.filter(employee__isnull=True)
+
         return self.queryset.filter(employee__user=self.user)
 
     def filter_selected_fields(self, selected_fields, order, user_queryset):
@@ -167,10 +178,13 @@ class Command(EpicEventsCommand):
                 "location": event.location,
                 "max_guests": event.max_guests,
             }
-            table_data[f"Contract {event.id}"] = event_data
+            table_data[f"Event {event.id}"] = event_data
+
+        title = ("Events without support"
+                 if self.self.employee_users.role == "MA" else "my Events")
 
         create_queryset_table(
-            table_data, "my Events", headers=headers,
+            table_data, title, headers=headers,
             order_by_fields=order_by_fields)
 
     def go_back(self):
