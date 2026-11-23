@@ -70,7 +70,7 @@ ou
 ### Variables d'environnement
 
 1. Copiez le modèle : `cp .env_example .env`
-2. Renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD` avec les valeurs de l'étape 11.
+2. Renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD` avec les valeurs de l'étape précédente.
 3. Générez les deux clés secrètes :
 
     `python -c "from django.core.management.utils import get_random_secret_key as g; print('SECRET_KEY=' + g())" >> .env`
@@ -165,4 +165,3 @@ neutre, la trace complète part vers Sentry, et lorsque `DEBUG` vaut `True` elle
 s'affiche aussi dans le terminal.
 
 Si `SENTRY_DSN` est vide, l'application fonctionne normalement sans rien émettre.
-
