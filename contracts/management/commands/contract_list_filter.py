@@ -1,6 +1,7 @@
 import sys
 
 from django.core.management import call_command
+from django.db.models import F, Q
 from cli.utils_custom_command import EpicEventsCommand
 from cli.utils_messages import create_permission_denied_message
 from cli.utils_tables import create_queryset_table, create_pretty_table
@@ -129,14 +130,22 @@ class Command(EpicEventsCommand):
         return selected_fields, order
 
     def get_user_queryset(self):
-        # Si un employé MA est authentifié, créez un queryset avec tous les
-        # employés SA.
-        if self.user.employee_users.role == "MA":
-            return self.queryset.filter(employee__role="SA")
+        """
+        Restreint la liste aux contrats qui demandent encore une action.
 
-        # Si un employé SA est authentifié, créez un queryset de cet employé
-        # SA.
-        return self.queryset.filter(employee__user=self.user)
+        Le cahier des charges demande que l'équipe commerciale puisse
+        afficher les contrats qui ne sont pas encore signés, ou pas
+        encore entièrement payés. Un commercial ne voit que ses propres
+        clients ; la gestion voit l'ensemble.
+        """
+        queryset = self.queryset
+
+        if self.user.employee_users.role == "SA":
+            queryset = queryset.filter(employee__user=self.user)
+
+        return queryset.filter(
+          Q(state=Contract.DRAFT) |
+          Q(amount_paid__lt=F("total_costs")))
 
     def filter_selected_fields(self, selected_fields, order, user_queryset):
         field_mapping = {
