@@ -2,6 +2,8 @@ from accounts.models import Employee
 from cli.utils_tests import EpicEventsTestCase
 from contracts.management.commands.contract_list_filter import (
   Command as ContractListFilter)
+from contracts.management.commands.contract_update import (
+  Command as ContractUpdate)
 from contracts.models import Contract
 
 
@@ -59,3 +61,66 @@ class ContractFilterTests(EpicEventsTestCase):
         self.assertEqual(
             self.filtered(self.management),
             {self.unsigned, self.unpaid, self.out_of_scope})
+
+
+class ContractUpdateScopeTests(EpicEventsTestCase):
+    """
+    Le cahier des charges autorise l'équipe commerciale à « modifier et
+    mettre à jour les contrats des clients dont ils sont responsables ».
+    La commande était réservée à la gestion.
+
+    get_requested_model() interrogeait Contract.objects, le manager
+    global : ouvrir la commande sans corriger cette ligne aurait permis à
+    un commercial d'atteindre n'importe quel contrat en saisissant
+    l'adresse de son client.
+    """
+
+    def setUp(self):
+        self.sales = self.create_employee(
+            role=Employee.SALES, email="mien@mail.com")
+        self.other_sales = self.create_employee(
+            role=Employee.SALES, email="autre@mail.com")
+        self.management = self.create_employee(
+            role=Employee.MANAGEMENT, email="gestion@mail.com")
+
+        my_client = self.create_client(
+            self.sales, email="mon.client@mail.com")
+        their_client = self.create_client(
+            self.other_sales, email="leur.client@mail.com")
+
+        self.mine = self.create_contract(my_client, self.sales)
+        self.theirs = self.create_contract(their_client, self.other_sales)
+
+    def build_command(self, employee):
+        command = ContractUpdate()
+        command.user = employee.user
+        command.get_queryset()
+
+        return command
+
+    def test_a_sales_employee_is_allowed_to_update(self):
+        self.assertIn("SA", ContractUpdate.permissions)
+
+    def test_a_sales_employee_only_sees_their_own_clients_contracts(self):
+        command = self.build_command(self.sales)
+
+        self.assertIn(self.mine, command.queryset)
+        self.assertNotIn(self.theirs, command.queryset)
+
+    def test_management_sees_every_contract(self):
+        command = self.build_command(self.management)
+
+        self.assertIn(self.mine, command.queryset)
+        self.assertIn(self.theirs, command.queryset)
+
+    def test_another_clients_contract_cannot_be_reached_by_email(self):
+        """Reproduit la recherche de get_requested_model()."""
+        command = self.build_command(self.sales)
+
+        self.assertIsNone(
+            command.queryset.filter(
+                client__email=self.theirs.client.email).first())
+        self.assertEqual(
+            command.queryset.filter(
+                client__email=self.mine.client.email).first(),
+            self.mine)

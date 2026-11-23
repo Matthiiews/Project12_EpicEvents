@@ -57,12 +57,22 @@ class Command(EpicEventsCommand):
 
     help = "Demande les détails nécessaires pour mettre à jour un contrat."
     action = "UPDATE"
-    permissions = ["MA"]
+    permissions = ["SA", "MA"]
 
     def get_queryset(self):
+        """
+        Délimite les contrats accessibles selon le rôle.
+
+        Le cahier des charges autorise l'équipe commerciale à mettre à
+        jour les contrats des clients dont elle est responsable ; la
+        gestion modifie tous les contrats.
+        """
         self.queryset = (
-            Contract.objects.select_related("client").only("client__email")
-            .all())
+            Contract.objects.select_related("client").only("client__email"))
+
+        if self.user.employee_users.role == "SA":
+            self.queryset = self.queryset.filter(
+              client__employee__user=self.user)
 
     def get_instance_data(self):
         super().get_instance_data()
@@ -86,7 +96,7 @@ class Command(EpicEventsCommand):
             self.display_input_title("Enter details:")
 
             email = self.email_input("Email address")
-            self.object = Contract.objects.filter(client__email=email).first()
+            self.object = self.queryset.filter(client__email=email).first()
 
             if self.object:
                 break

@@ -20,7 +20,7 @@ EXPECTED_PERMISSIONS = {
     "employee_delete": ["MA"],
     "employee_list": ["MA"],
     "contract_create": ["MA"],
-    "contract_update": ["MA"],
+    "contract_update": ["SA", "MA"],
     "contract_delete": ["MA"],
     "contract_list_filter": ["SA", "SU", "MA"],
     "event_create": ["SA"],
