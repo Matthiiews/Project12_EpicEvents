@@ -54,7 +54,7 @@ ou
 
 ### Configuration de la base de données
 
- 11. Créez la base et le rôle applicatif dans PostgreSQL :
+1. Créez la base et le rôle applicatif dans PostgreSQL :
 
     `psql -U postgres`
     `CREATE DATABASE epicevents;`
@@ -69,16 +69,16 @@ ou
 
 ### Variables d'environnement
 
-12. Copiez le modèle : `cp .env_example .env`
-13. Renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD` avec les valeurs de l'étape 11.
-14. Générez les deux clés secrètes :
+1. Copiez le modèle : `cp .env_example .env`
+2. Renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD` avec les valeurs de l'étape 11.
+3. Générez les deux clés secrètes :
 
     `python -c "from django.core.management.utils import get_random_secret_key as g; print('SECRET_KEY=' + g())" >> .env`
     `python -c "import secrets; print('TOKEN_SECRET_KEY=' + secrets.token_urlsafe(48))" >> .env`
 
-15. `SENTRY_DSN` peut rester vide : la surveillance d'erreurs est alors désactivée.
+4. `SENTRY_DSN` peut rester vide : la surveillance d'erreurs est alors désactivée.
 
-16. `python manage.py data_create_employees` puis `data_create_clients`,
+5. `python manage.py data_create_employees` puis `data_create_clients`,
     `data_create_contracts`, `data_create_events`
 
 **Option 1:**
@@ -134,7 +134,7 @@ Les données mises à jour seront affichées immédiatement après la mise à jo
 
 ## Sécurité
 
-Les secrets — identifiants de base de données, `SECRET_KEY` Django, clé de signature des jetons JWT, DSN Sentry — sont lus depuis un fichier `.env` non versionné. Le modèle `.env_example` documente les clés attendues ; le projet refuse de démarrer si l'une d'elles est absente.
+Les secrets — identifiants de base de données, `SECRET_KEY` Django, clé de signature des jetons JWT, DSN Sentry — sont lus depuis un fichier `.env` non versionné. Le modèle `.env_example` documente les clés attendues ; le projet refuse de démarrer si `SECRET_KEY`, `TOKEN_SECRET_KEY`, `DB_NAME`, `DB_USER` ou `DB_PASSWORD` est absente. `DEBUG`, `DB_HOST`, `DB_PORT` et `SENTRY_DSN` ont une valeur par défaut.
 
 Des versions antérieures de ce dépôt contenaient ces valeurs en dur. Elles ont toutes été remplacées. Celles qui subsistent dans l'historique git ne donnent accès à aucune ressource.
 
@@ -165,3 +165,4 @@ neutre, la trace complète part vers Sentry, et lorsque `DEBUG` vaut `True` elle
 s'affiche aussi dans le terminal.
 
 Si `SENTRY_DSN` est vide, l'application fonctionne normalement sans rien émettre.
+
