@@ -6,6 +6,9 @@ from django.utils import timezone
 
 from accounts.models import Employee
 from cli.utils_tests import EpicEventsTestCase
+from cli.utils_custom_command import EpicEventsCommand
+from events.management.commands.event_update import (
+  Command as EventUpdate)
 from contracts.models import Contract
 from events.management.commands.event_list_filter import (
   Command as EventListFilter)
@@ -144,3 +147,147 @@ class EventFilterTests(EpicEventsTestCase):
 
     def test_sales_is_not_allowed_to_filter(self):
         self.assertFalse(self.allowed_to_filter(self.sales))
+
+
+class EventSupportAssignmentTests(EpicEventsTestCase):
+    """
+    Le cahier des charges confie à la gestion le soin d'« associer un
+    collaborateur support à un événement ». Deux contrôles manquaient :
+    n'importe quel employé pouvait être affecté, commercial ou gestion
+    comprise, et l'équipe support se voyait proposer le champ alors que
+    l'affectation ne lui revient pas.
+    """
+
+    def setUp(self):
+        self.sales = self.create_employee(
+            role=Employee.SALES, email="commercial@mail.com")
+        self.support = self.create_employee(
+            role=Employee.SUPPORT, email="support@mail.com")
+        self.other_support = self.create_employee(
+            role=Employee.SUPPORT, email="autre.support@mail.com")
+        self.management = self.create_employee(
+            role=Employee.MANAGEMENT, email="gestion@mail.com")
+
+        client = self.create_client(self.sales)
+        self.contract = self.create_contract(
+            client, self.sales, state=Contract.SIGNED)
+        self.event = self.create_event(self.contract, self.support)
+
+    def options_offered(self, employee):
+        """
+        Renvoie les lettres proposées par le menu de mise à jour.
+        """
+        command = EventUpdate(stdout=io.StringIO())
+        command.user = employee.user
+
+        with mock.patch.object(
+                EventUpdate, "multiple_choice_str_input",
+                return_value=[]) as prompt:
+            command.get_fields_to_update()
+
+        return prompt.call_args.args[0]
+
+    def updated_with(self, email):
+        """
+        Rejoue make_changes au nom de la gestion et renvoie l'événement.
+        """
+        command = EventUpdate()
+        command.user = self.management.user
+        command.get_queryset()
+        command.object = self.event
+
+        command.make_changes({"employee_email": email})
+        self.event.refresh_from_db()
+
+        return self.event
+
+    def asked_for(self, role, *emails):
+        """
+        Compte les saisies nécessaires avant qu'une adresse soit acceptée.
+        """
+        with (
+            mock.patch(
+                "cli.utils_custom_command."
+                "create_does_not_exists_message") as message,
+            mock.patch.object(
+                EpicEventsCommand, "email_input",
+                side_effect=list(emails)) as email_input,
+        ):
+            result = EpicEventsCommand.employee_email_input(
+                "Email", role=role)
+
+        return result, email_input.call_count, message.call_count
+
+    def test_a_support_email_is_accepted_straight_away(self):
+        result, calls, refusals = self.asked_for(
+            Employee.SUPPORT, "support@mail.com")
+
+        self.assertEqual(result, "support@mail.com")
+        self.assertEqual(calls, 1)
+        self.assertEqual(refusals, 0)
+
+    def test_an_employee_who_is_not_support_is_asked_again(self):
+        """
+        L'adresse existe bien en base : seul le rôle la disqualifie.
+        """
+        result, calls, refusals = self.asked_for(
+            Employee.SUPPORT, "commercial@mail.com", "support@mail.com")
+
+        self.assertEqual(result, "support@mail.com")
+        self.assertEqual(calls, 2)
+        self.assertEqual(refusals, 1)
+
+    def test_the_helper_still_accepts_any_role_by_default(self):
+        """
+        Les autres appels de la méthode ne doivent pas changer de sens.
+        """
+        result, calls, refusals = self.asked_for(None, "commercial@mail.com")
+
+        self.assertEqual(result, "commercial@mail.com")
+        self.assertEqual(calls, 1)
+        self.assertEqual(refusals, 0)
+
+    def test_a_support_employee_can_be_assigned(self):
+        event = self.updated_with("autre.support@mail.com")
+
+        self.assertEqual(event.employee, self.other_support)
+
+    def test_an_employee_who_is_not_support_is_never_assigned(self):
+        """
+        make_changes ne doit pas écrire None sur une affectation valide.
+
+        Event.employee accepte NULL depuis l'ouverture des événements sans
+        support : une recherche infructueuse réussirait désormais en base
+        et retirerait le support au lieu de lever une erreur.
+        """
+        event = self.updated_with("gestion@mail.com")
+
+        self.assertEqual(event.employee, self.support)
+
+    def test_support_is_not_offered_the_employee_field(self):
+        self.assertNotIn("E", self.options_offered(self.support))
+
+    def test_management_is_offered_the_employee_field(self):
+        self.assertIn("E", self.options_offered(self.management))
+
+    def test_the_other_fields_stay_available_to_support(self):
+        """
+        Contrôle positif : seule la lettre E disparaît.
+        """
+        self.assertEqual(
+            self.options_offered(self.support), ("D", "N", "L", "G", "O"))
+
+    def test_the_prompt_lists_exactly_the_offered_letters(self):
+        """
+        Le libellé est dérivé des options : rien ne le vérifiait.
+        """
+        command = EventUpdate(stdout=io.StringIO())
+        command.user = self.support.user
+
+        with mock.patch.object(
+                EventUpdate, "multiple_choice_str_input",
+                return_value=[]) as prompt:
+            command.get_fields_to_update()
+
+        self.assertEqual(
+            prompt.call_args.args[1], "Your choice ? [D, N, L, G, O]")

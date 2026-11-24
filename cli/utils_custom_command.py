@@ -334,27 +334,36 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
         return value
 
     @classmethod
-    def employee_email_input(cls, label, required=True):
+    def employee_email_input(cls, label, required=True, role=None):
         """
         Récupère l'adresse e-mail d'un employé et n'accepte que celle d'un
         employé existant en base de données.
 
         Contrairement à 'email_input' qui ne valide que le format, cette
         méthode garantit que la valeur retournée correspond à un employé
-        réel. Elle évite d'affecter 'None' à une clé étrangère non nullable.
+        réel. Depuis que 'Event.employee' accepte NULL, elle évite surtout
+        qu'une faute de frappe retire discrètement le support d'un
+        événement.
 
         Args :
             - label (str) : Le libellé à afficher à côté de la demande de
             saisie.
             - required (bool, facultatif) : Indique si le champ de saisie est
             obligatoire. Par défaut, True.
+            - role (str, facultatif) : Restreint la recherche aux employés
+            de ce rôle. Par défaut, tous les rôles sont acceptés.
 
         Returns :
             - email : L'adresse e-mail d'un employé existant.
         """
+        employees = Employee.objects.all()
+
+        if role:
+            employees = employees.filter(role=role)
+
         email = cls.email_input(label, required)
 
-        while not Employee.objects.filter(user__email=email).exists():
+        while not employees.filter(user__email=email).exists():
             create_does_not_exists_message("Employee")
             email = cls.email_input(label, required)
 

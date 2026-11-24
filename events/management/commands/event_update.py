@@ -107,9 +107,11 @@ class Command(EpicEventsCommand):
                 create_invalid_error_message("email")
 
         self.stdout.write()
+        is_manager = self.user.employee_users.role == "MA"
         event_table = [
             ["Client: ", self.object.contract.client.email],
-            ["[E]mployee: ", self.object.employee_email],
+            ["[E]mployee: " if is_manager else "Employee: ",
+             self.  object.employee_email],
             ["[D]ate: ", self.object.date.strftime("%d/%m/%Y")],
             ["[N]ame: ", self.object.name],
             ["[L]ocation: ", self.object.location],
@@ -119,17 +121,30 @@ class Command(EpicEventsCommand):
         create_pretty_table(event_table, "Details of the Event: ")
 
     def get_fields_to_update(self):
+        """
+        Limite les champs proposés au rôle de l'utilisateur.
+
+        Le cahier des charges réserve à la gestion l'association d'un
+        collaborateur support à un événement. get_instance_data masquait
+        déjà la colonne à l'équipe support ; le menu de mise à jour la
+        proposait encore.
+        """
         self.display_input_title("Enter choice:")
 
+        if self.user.employee_users.role == "MA":
+            options = ("E", "D", "N", "L", "G", "O")
+        else:
+            options = ("D", "N", "L", "G", "O")
+
         self.fields_to_update = self.multiple_choice_str_input(
-            ("E", "D", "N", "L", "G", "O"),
-            "Your choice ? [E, D, N, L, G, O]")
+            options, f"Your choice ? [{', '.join(options)}]")
 
     def get_available_fields(self):
         self.available_fields = {
             "E": {
                 "method": self.employee_email_input,
-                "params": {"label": "Employee Email"},
+                "params": {"label": "Employee Email",
+                           "role": Employee.SUPPORT},
                 "label": "employee_email",
             },
             "D": {
@@ -180,9 +195,11 @@ class Command(EpicEventsCommand):
 
         if employee_email:
             employee = Employee.objects.filter(
-              user__email=employee_email).first()
-            self.object.employee = employee
-            self.object.save()
+              user__email=employee_email, role=Employee.SUPPORT).first()
+
+            if employee:
+                self.object.employee = employee
+                self.object.save()
 
         self.queryset.filter(pk=self.object.pk).update(**data)
 

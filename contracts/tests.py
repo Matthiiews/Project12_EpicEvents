@@ -124,3 +124,12 @@ class ContractUpdateScopeTests(EpicEventsTestCase):
             command.queryset.filter(
                 client__email=self.mine.client.email).first(),
             self.mine)
+
+    def test_the_employee_field_asks_for_a_sales_employee(self):
+        """
+        Contract.employee désigne le commercial responsable : c'est lui que
+        contract_create reprend du client.
+        """
+        fields = ContractUpdate().get_available_fields()
+
+        self.assertEqual(fields["E"]["params"].get("role"), Employee.SALES)

@@ -124,7 +124,8 @@ class Command(EpicEventsCommand):
         self.available_fields = {
             "E": {
                 "method": self.employee_email_input,
-                "params": {"label": "Employee Email"},
+                "params": {"label": "Employee Email",
+                           "role": Employee.SALES},
                 "label": "employee_email",
             },
             "T": {
