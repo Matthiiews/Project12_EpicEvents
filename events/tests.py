@@ -148,6 +148,29 @@ class EventFilterTests(EpicEventsTestCase):
     def test_sales_is_not_allowed_to_filter(self):
         self.assertFalse(self.allowed_to_filter(self.sales))
 
+    def displayed_for(self, employee):
+        """
+        Traverse display_result, que rien n'exécutait.
+
+        Un attribut mal orthographié y a survécu à une suite verte : le
+        titre du tableau est le seul fait observable de cette méthode.
+        """
+        command = EventListFilter(stdout=io.StringIO())
+        command.user = employee.user
+        command.get_queryset()
+
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            command.display_result(command.get_user_queryset(), ["name"])
+
+        return sortie.getvalue()
+
+    def test_the_result_table_is_titled_for_management(self):
+        self.assertIn(
+            "Events without support", self.displayed_for(self.management))
+
+    def test_the_result_table_is_titled_for_the_support(self):
+        self.assertIn("my Events", self.displayed_for(self.support))
+
 
 class EventSupportAssignmentTests(EpicEventsTestCase):
     """

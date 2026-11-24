@@ -181,7 +181,7 @@ class Command(EpicEventsCommand):
             table_data[f"Event {event.id}"] = event_data
 
         title = ("Events without support"
-                 if self.self.employee_users.role == "MA" else "my Events")
+                 if self.user.employee_users.role == "MA" else "my Events")
 
         create_queryset_table(
             table_data, title, headers=headers,
