@@ -96,7 +96,8 @@ Les lancer l'un après l'autre réinstalle les mêmes paquets pour rien.
 
     L'ordre est imposé par les clés étrangères : les clients sont rattachés à un commercial, les contrats à un client, les événements à un contrat.
 
-**Option 1:**
+### Démarrage
+
 Démarrer le programme avec la commande : `python manage.py start` et connectez-vous avec l'un de ces e-mails :
 
   |   **Employee email**    |    Password     |  Role  |
@@ -105,16 +106,11 @@ Démarrer le programme avec la commande : `python manage.py start` et connectez-
   |  robert.green@mail.com  |  TestPassw0rd!  |   SU   |
   |     ana.smith@mail.com  |  TestPassw0rd!  |   MA   |
 
-**Option 2:**
+Les employés sont générés par Faker avec une graine fixe : ces adresses sont
+donc identiques d'une installation à l'autre. `data_create_employees` affiche
+de toute façon un e-mail par rôle sur la console en fin d'exécution.
 
-Générer des données fictives vous-même, en exécutant ces commandes:
-
-1. `python manage.py data_create_employees` (Affiche un e-mail d'employé/utilisateur, avec le rôle : SA, sur la console pour se connecter, mot de passe : TestPassw0rd!)
-2. `python manage.py data_create_clients`
-3. `python manage.py data_create_contracts`
-4. `python manage.py data_create_events`
-Les commandes pour créer toutes ces données sont situées dans `data/management/commands/`.
-5. démarrer le programme avec la commande: `python manage.py start` et connectez-vous avec par exemple l'e-mail qui est imprimé sur la console après avoir entré `python manage.py data_create_employees` la commande avec le mot de passe: `TestPassw0rd!`.
+Les commandes de génération se trouvent dans `data/management/commands/`.
 
 ## Tests et qualité du code
 
