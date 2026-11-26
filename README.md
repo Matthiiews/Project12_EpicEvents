@@ -38,19 +38,26 @@ Chaque employé a un rôle spécifique. Les rôles sont Vente, Support et Manage
 
 ## Installation
 
-Ouvrir un terminal
+Ouvrir un terminal. Les deux chemins ci-dessous sont **exclusifs** : choisissez-en un.
+
+### Avec Pipenv
 
 1. `git clone https://github.com/Matthiiews/Project12_EpicEvents.git`
 2. `cd Project12_EpicEvents`
-3. `pipenv install`
+3. `pipenv install` ou `pipenv install --dev` pour y ajouter les outils de développement (flake8, black, coverage)
 4. `pipenv shell`
-5. `pip install -r requirements.txt`
-ou
-6. `git clone https://github.com/Matthiiews/Project12_EpicEvents.git`
-7. `cd Project12_EpicEvents`
-8. `python3 -m venv venv`
-9. `. venv/bin/activate` on MacOS and Linux `venv\Scripts\activate` on Windows
-10. `pip install -r requirements.txt`
+
+### Ou avec venv et pip
+
+1. `git clone https://github.com/Matthiiews/Project12_EpicEvents.git`
+2. `cd Project12_EpicEvents`
+3. `python3 -m venv venv`
+4. `. venv/bin/activate` on MacOS and Linux `venv\Scripts\activate` on Windows
+5. `pip install -r requirements.txt` — ou `pip install -r requirements-dev.txt` pour y ajouter les outils de développement
+
+N'enchaînez pas les deux : `pipenv install` installe depuis `Pipfile.lock`, et
+`requirements.txt` est généré depuis ce même lock par `pipenv requirements`.
+Les lancer l'un après l'autre réinstalle les mêmes paquets pour rien.
 
 ### Configuration de la base de données
 
@@ -78,8 +85,16 @@ ou
 
 4. `SENTRY_DSN` peut rester vide : la surveillance d'erreurs est alors désactivée.
 
-5. `python manage.py data_create_employees` puis `data_create_clients`,
-    `data_create_contracts`, `data_create_events`
+### Création des tables et des données de démonstration
+
+1. `python manage.py migrate`
+
+    À lancer après avoir renseigné `.env` : Django y lit les identifiants de la
+    base pour appliquer les migrations.
+
+2. `python manage.py data_create_employees` puis `data_create_clients`, `data_create_contracts`, `data_create_events`
+
+    L'ordre est imposé par les clés étrangères : les clients sont rattachés à un commercial, les contrats à un client, les événements à un contrat.
 
 **Option 1:**
 Démarrer le programme avec la commande : `python manage.py start` et connectez-vous avec l'un de ces e-mails :
@@ -99,7 +114,21 @@ Générer des données fictives vous-même, en exécutant ces commandes:
 3. `python manage.py data_create_contracts`
 4. `python manage.py data_create_events`
 Les commandes pour créer toutes ces données sont situées dans `data/management/commands/`.
-5. démarrer le programme avec la commande: `python manage.py start` et connectez-vous avec par exemple l'e-mail qui est imprimé sur la console après avoir entré `python manage.py data_create_employee` la commande avec le mot de passe: `TestPassw0rd!`.
+5. démarrer le programme avec la commande: `python manage.py start` et connectez-vous avec par exemple l'e-mail qui est imprimé sur la console après avoir entré `python manage.py data_create_employees` la commande avec le mot de passe: `TestPassw0rd!`.
+
+## Tests et qualité du code
+
+Ces commandes demandent les dépendances de développement (`pipenv install --dev`
+ou `pip install -r requirements-dev.txt`).
+
+| Commande | Rôle |
+|---|---|
+| `python manage.py test` | la suite complète, 81 tests |
+| `python -m flake8` | conformité PEP 8, configurée dans `setup.cfg` |
+| `coverage run --source='.' manage.py test` puis `coverage report` | couverture |
+
+La suite crée et détruit sa propre base : c'est pourquoi le rôle
+`epicevents_app` reçoit `CREATEDB` à l'étape de configuration.
 
 ## Diagramme Entité-Relation (ERD)
 
