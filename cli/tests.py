@@ -1,4 +1,6 @@
 import datetime
+import contextlib
+import io
 
 import jwt
 
@@ -140,40 +142,53 @@ class LogoutTests(JWTTokenTestCase):
 class LoginTests(JWTTokenTestCase):
     """Tests de l'authentification."""
 
-    def test_correct_credentials_produce_a_token(self):
+    def login(self, email, password):
+        """
+        Tente une connexion et rend la commande avec ce qui a été affiché.
+
+        make_login_changes affiche par print() : seul redirect_stdout le
+        capture, pas le paramètre stdout d'une commande Django. Le texte
+        affiché est ici le seul fait qui distingue un e-mail inconnu d'un
+        utilisateur sans profil Employee.
+        """
         command = FakeCommand()
 
-        command.make_login_changes(
-          {"email": self.user.email, "password": PASSWORD})
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            command.make_login_changes({"email": email, "password": password})
+
+        return command, sortie.getvalue()
+
+    def test_correct_credentials_produce_a_token(self):
+        command, _ = self.login(self.user.email, PASSWORD)
 
         payload = jwt.decode(
           command.token, TOKEN_SECRET_KEY, algorithms=["HS256"])
         self.assertEqual(payload["user_id"], self.user.pk)
 
     def test_a_wrong_password_produces_no_token(self):
-        command = FakeCommand()
-
-        command.make_login_changes(
-          {"email": self.user.email, "password": "MauvaisPassw0rd!"})
+        command, _ = self.login(self.user.email, "MauvaisPassw0rd!")
 
         self.assertIsNone(command.token)
         self.assertEqual(command.login_calls, 1)
 
     def test_an_unknown_email_produces_no_token(self):
-        command = FakeCommand()
-
-        command.make_login_changes(
-          {"email": "Inconnu@mail", "password": PASSWORD})
+        command, sortie = self.login("Inconnu@mail", PASSWORD)
 
         self.assertIsNone(command.token)
         self.assertEqual(command.login_calls, 0)
+        self.assertIn("Email does not exist", sortie)
 
     def test_a_user_without_employee_profile_cannot_log_in(self):
-        UserModel.objects.create_user(
-          "sans.profil@mail.com", PASSWORD)
-        command = FakeCommand()
+        """
+        Non-régression du bug n°4 du chantier 1 : un User sans Employee
+        faisait planter la connexion.
 
-        command.make_login_changes(
-          {"email": "sans.profile@mail.com", "password": PASSWORD})
+        L'adresse doit être exactement celle du User créé. Avec une
+        adresse différente, le test passait par la branche « e-mail
+        inconnu » et ne prouvait plus rien.
+        """
+        UserModel.objects.create_user("sans.profil@mail.com", PASSWORD)
+        command, sortie = self.login("sans.profil@mail.com", PASSWORD)
 
         self.assertIsNone(command.token)
+        self.assertIn("Employee does not exist", sortie)
