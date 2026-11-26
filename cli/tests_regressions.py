@@ -99,10 +99,10 @@ class DateRegressionTests(EpicEventsTestCase):
         client = self.create_client(employee)
         contract = self.create_contract(client, employee)
         event = self.create_event(contract, employee)
-        Event.objects.filter(pk=event.pk).update(date=value)
+        Event.objects.filter(pk=event.pk).update(start_date=value)
         event.refresh_from_db()
 
-        self.assertEqual(event.date.strftime("%d/%m/%Y"), "15/12/2025")
+        self.assertEqual(event.start_date_label, "15/12/2025")
 
 
 class SortOrderRegressionTests(EpicEventsTestCase):

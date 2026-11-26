@@ -64,7 +64,8 @@ class Command(EpicEventsCommand):
         for event in self.queryset:
             event_data = {
                 "email": event.contract.client.email,
-                "date": event.date.strftime("%d/%m/%Y"),
+                "start_date": event.start_date_label,
+                "end_date": event.end_date_label,
                 "name": event.name,
                 "location": event.location,
                 "max_guests": event.max_guests,
@@ -72,7 +73,7 @@ class Command(EpicEventsCommand):
             table_data[f"Event {event.id}"] = event_data
 
         create_queryset_table(
-            table_data, "Events", headers=self.headers["event"][0:6])
+            table_data, "Events", headers=self.headers["event"][0:7])
 
     def get_requested_model(self):
         while True:
@@ -91,7 +92,8 @@ class Command(EpicEventsCommand):
         event_table = [
             ["Client: ", self.object.contract.client.email],
             ["Employee: ", self.object.employee_email],
-            ["Date: ", self.object.date.strftime("%d/%m/%Y")],
+            ["Start date: ", self.object.start_date_label],
+            ["End date: ", self.object.end_date_label],
             ["Name: ", self.object.name],
             ["Location: ", self.object.location],
             ["number of Guests: ", self.object.max_guests],

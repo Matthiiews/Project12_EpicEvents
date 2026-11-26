@@ -76,7 +76,8 @@ class Command(EpicEventsCommand):
         for event in self.queryset:
             event_data = {
                 "client": event.contract.client.email,
-                "date": event.date.strftime("%d/%m/%Y"),
+                "start_date": event.start_date_label,
+                "End_date": event.end_date_label,
                 "name": event.name,
                 "location": event.location,
                 "max_guests": event.max_guests,
@@ -109,7 +110,8 @@ class Command(EpicEventsCommand):
     def choose_attributes(self):
         self.fields = [
             "client",
-            "date",
+            "start_date",
+            "ens_date",
             "name",
             "location",
             "max_guests",
@@ -126,7 +128,8 @@ class Command(EpicEventsCommand):
         self.display_input_title("Enter choice:")
 
         selected_fields = self.multiple_choice_str_input(
-            ("C", "D", "N", "L", "M"), "Your choice ? [C, D, N, L, M]")
+            ("C", "S", "N", "L", "M"),
+            "Your choice ? [C, S, E, N, L, M]")
         # ascending or descending
         order = self.choice_str_input(
             ("A", "D"), "Your choice ? [A]scending or [D]escending")
@@ -150,7 +153,8 @@ class Command(EpicEventsCommand):
     def filter_selected_fields(self, selected_fields, order, user_queryset):
         field_mapping = {
             "C": "contract__client",
-            "D": "date",
+            "S": "start_date",
+            "E": "end_date",
             "N": "name",
             "L": "location",
             "M": "max_guests",
@@ -168,12 +172,14 @@ class Command(EpicEventsCommand):
         table_data = dict()
 
         headers = [
-            "", "** Client email **", "Date", "Name", "Location", "Max_guests"]
+            "", "** Client email **", "Start date", "End date",
+            "Name", "Location", "Max_guests"]
 
         for event in filter_queryset:
             event_data = {
                 "client": event.contract.client.email,
-                "date": event.date.strftime("%d/%m/%Y"),
+                "start_date": event.start_date_label,
+                "end_date": event.end_date_label,
                 "name": event.name,
                 "location": event.location,
                 "max_guests": event.max_guests,

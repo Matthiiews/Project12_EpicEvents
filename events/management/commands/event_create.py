@@ -94,7 +94,10 @@ class Command(EpicEventsCommand):
 
         return {
             "client": self.email_input("Client email"),
-            "date": self.date_input("Date of the event [DD/MM/YYYY]"),
+            "start_date": self.date_input(
+              "start date of the event [DD/MM/YYYY]"),
+            "end_date": self.date_input(
+              "End date of the event [DD/MM/YYYY]"),
             "name": self.text_input("Name of the event"),
             "location": self.text_input("Location of the event"),
             "max_guests": self.int_input("Number of guests"),
@@ -160,7 +163,9 @@ class Command(EpicEventsCommand):
         self.update_table.append(
             ["Employee: ", self.object.employee_email])
         self.update_table.append(
-            ["Date: ", self.object.date.strftime("%d/%m/%Y")])
+            ["Start date: ", self.object.start_date_label])
+        self.update_table.append(
+          ["End date: ", self.object.end_date_label])
         super().collect_changes()
 
     def go_back(self):

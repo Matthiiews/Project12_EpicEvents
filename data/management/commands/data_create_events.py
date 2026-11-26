@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.utils.timezone import make_aware
 from django.db import IntegrityError
 
@@ -61,7 +63,8 @@ class Command(DataCreateCommand):
             event = {
                 "contract": contract,
                 "employee": employee,
-                "date": date_object,
+                "start_date": date_object,
+                "end_date": date_object + timedelta(days=1),
                 "name": f"{fake.name()} {event_term}",
                 "location": fake.address(),
                 "max_guests": fake.random_int(min=50, max=1000),

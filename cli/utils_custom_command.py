@@ -451,7 +451,8 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
             "event": [
                 "",
                 "** Client email **",
-                "Date",
+                "Start date",
+                "End date",
                 "Name",
                 "Location",
                 "Max guests",

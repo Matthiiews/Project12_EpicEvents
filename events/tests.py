@@ -1,6 +1,7 @@
 import contextlib
 import io
 from unittest import mock
+from datetime import datetime, timedelta
 
 from django.utils import timezone
 
@@ -38,7 +39,7 @@ class EventWithoutSupportTests(EpicEventsTestCase):
 
     def create_orphan_event(self):
         return Event.objects.create(
-          contract=self.contract, employee=None, date=timezone.now(),
+          contract=self.contract, employee=None, start_date=timezone.now(),
           name="sans support", location="Paris", max_guests=10,
           notes="Notes")
 
@@ -81,6 +82,45 @@ class EventWithoutSupportTests(EpicEventsTestCase):
 
         self.assertIn(Event.NO_SUPPORT, sortie.getvalue())
 
+    def test_an_event_carries_a_start_and_an_end_date(self):
+        """
+        Le cahier des charges demande une date de début et une date de fin.
+        """
+        start = timezone.now()
+        event = Event.objects.create(
+          contract=self.contract, employee=self.support, start_date=start,
+          end_date=start + timedelta(days=2), name="deux jours",
+          location="Paris", max_guests=10, notes="Notes")
+        event.refresh_from_db()
+
+        self.assertEqual(event.end_date - event.start_date, timedelta(days=2))
+
+    def test_an_event_without_an_end_date_says_so(self):
+        """
+        end_date est nullable : les événements antérieurs au champ n'en ont
+        pas, et l'affichage doit le dire au lieu de planter.
+        """
+        event = Event.objects.create(
+          contract=self.contract, employee=self.support,
+          start_date=timezone.now(), name="sans fin", location="Paris",
+          max_guests=10, notes="Notes")
+
+        self.assertIsNone(event.end_date)
+        self.assertEqual(event.end_date_label, Event.NO_END_DATE)
+
+    def test_both_labels_use_the_project_date_format(self):
+        """
+        Contrôle positif : DATE_FORMAT remplace huit strftime recopiés.
+        """
+        start = timezone.make_aware(datetime(2025, 12, 15))
+        event = Event.objects.create(
+          contract=self.contract, employee=self.support, start_date=start,
+          end_date=start + timedelta(days=1), name="format",
+          location="Paris", max_guests=10, notes="Notes")
+
+        self.assertEqual(event.start_date_label, "15/12/2025")
+        self.assertEqual(event.end_date_label, "16/12/2025")
+
 
 class EventFilterTests(EpicEventsTestCase):
     """
@@ -109,9 +149,9 @@ class EventFilterTests(EpicEventsTestCase):
         self.others = self.create_event(
             contract, self.other_support, name="Celui d'un autre")
         self.orphan = Event.objects.create(
-          contract=contract, employee=None, date=timezone.now(),
-          name="sans support", location="Paris", max_guests=10,
-          notes="Notes")
+            contract=contract, employee=None, start_date=timezone.now(),
+            name="sans support", location="Paris", max_guests=10,
+            notes="Notes")
 
     def filtered(self, employee):
         command = EventListFilter()
@@ -171,6 +211,17 @@ class EventFilterTests(EpicEventsTestCase):
     def test_the_result_table_is_titled_for_the_support(self):
         self.assertIn("my Events", self.displayed_for(self.support))
 
+    def test_the_filter_can_sort_on_both_dates(self):
+        """
+        Le tableau des lettres proposées et la table de correspondance sont
+        deux listes séparées : ce test les confronte.
+        """
+        command = EventListFilter()
+        filtered, order_by = command.filter_selected_fields(
+            ["S", "E"], "A", Event.objects.all())
+
+        self.assertEqual(order_by, ["start_date", "end_date"])
+
 
 class EventSupportAssignmentTests(EpicEventsTestCase):
     """
@@ -196,19 +247,30 @@ class EventSupportAssignmentTests(EpicEventsTestCase):
             client, self.sales, state=Contract.SIGNED)
         self.event = self.create_event(self.contract, self.support)
 
-    def options_offered(self, employee):
+    def prompt_arguments(self, employee):
         """
-        Renvoie les lettres proposées par le menu de mise à jour.
+        Renvoie les arguments passés au menu de mise à jour.
+
+        display_input_title imprime par print() et non par self.stdout :
+        passer stdout= au constructeur ne capture rien, seul
+        redirect_stdout empêche le titre de polluer la sortie des tests.
         """
-        command = EventUpdate(stdout=io.StringIO())
+        command = EventUpdate()
         command.user = employee.user
 
         with mock.patch.object(
                 EventUpdate, "multiple_choice_str_input",
                 return_value=[]) as prompt:
-            command.get_fields_to_update()
+            with contextlib.redirect_stdout(io.StringIO()):
+                command.get_fields_to_update()
 
-        return prompt.call_args.args[0]
+        return prompt.call_args.args
+
+    def options_offered(self, employee):
+        """
+        Raccourci : seules les lettres proposées.
+        """
+        return self.prompt_arguments(employee)[0]
 
     def updated_with(self, email):
         """
@@ -298,19 +360,28 @@ class EventSupportAssignmentTests(EpicEventsTestCase):
         Contrôle positif : seule la lettre E disparaît.
         """
         self.assertEqual(
-            self.options_offered(self.support), ("D", "N", "L", "G", "O"))
+            self.options_offered(self.support), ("S", "F", "N", "L", "G", "O"))
 
     def test_the_prompt_lists_exactly_the_offered_letters(self):
         """
         Le libellé est dérivé des options : rien ne le vérifiait.
         """
-        command = EventUpdate(stdout=io.StringIO())
-        command.user = self.support.user
-
-        with mock.patch.object(
-                EventUpdate, "multiple_choice_str_input",
-                return_value=[]) as prompt:
-            command.get_fields_to_update()
-
         self.assertEqual(
-            prompt.call_args.args[1], "Your choice ? [D, N, L, G, O]")
+            self.prompt_arguments(self.support)[1],
+            "Your choice ? [S, F, N, L, G, O]")
+
+    def test_the_update_menu_offers_both_dates(self):
+        options = self.options_offered(self.management)
+
+        self.assertIn("S", options)
+        self.assertIn("F", options)
+        self.assertNotIn("D", options)
+
+    def test_both_dates_are_updatable_fields(self):
+        """
+        Les lettres du menu doivent correspondre à des champs réels.
+        """
+        fields = EventUpdate().get_available_fields()
+
+        self.assertEqual(fields["S"]["label"], "start_date")
+        self.assertEqual(fields["F"]["label"], "end_date")

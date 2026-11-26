@@ -76,7 +76,8 @@ class Command(EpicEventsCommand):
         for event in self.queryset:
             event_data = {
                 "client": event.contract.client.email,
-                "date": event.date.strftime("%d/%m/%Y"),
+                "start_date": event.start_date_label,
+                "end_date": event.end_date_label,
                 "name": event.name,
                 "location": event.location,
                 "max_guests": event.max_guests,
@@ -88,7 +89,7 @@ class Command(EpicEventsCommand):
             table_data[f"Event {event.id}"] = event_data
 
         headers = (self.headers["event"] if is_manager
-                   else self.headers["event"][0:6]
+                   else self.headers["event"][0:7]
                    )
         create_queryset_table(
                 table_data, "my Events", headers=headers
@@ -112,7 +113,8 @@ class Command(EpicEventsCommand):
             ["Client: ", self.object.contract.client.email],
             ["[E]mployee: " if is_manager else "Employee: ",
              self.  object.employee_email],
-            ["[D]ate: ", self.object.date.strftime("%d/%m/%Y")],
+            ["[S]tart date: ", self.object.start_date_label],
+            ["[F]inish date: ", self.object.end_date_label],
             ["[N]ame: ", self.object.name],
             ["[L]ocation: ", self.object.location],
             ["number of [G]uests: ", self.object.max_guests],
@@ -132,9 +134,9 @@ class Command(EpicEventsCommand):
         self.display_input_title("Enter choice:")
 
         if self.user.employee_users.role == "MA":
-            options = ("E", "D", "N", "L", "G", "O")
+            options = ("E", "S", "F", "N", "L", "G", "O")
         else:
-            options = ("D", "N", "L", "G", "O")
+            options = ("S", "F", "N", "L", "G", "O")
 
         self.fields_to_update = self.multiple_choice_str_input(
             options, f"Your choice ? [{', '.join(options)}]")
@@ -147,10 +149,15 @@ class Command(EpicEventsCommand):
                            "role": Employee.SUPPORT},
                 "label": "employee_email",
             },
-            "D": {
+            "S": {
                 "method": self.date_input,
                 "params": {"label": "Date of the event"},
-                "label": "date",
+                "label": "start_date",
+            },
+            "F": {
+                "method": self.date_input,
+                "params": {"label": "End date of the event"},
+                "label": "end_date",
             },
             "N": {
                 "method": self.text_input,
@@ -218,7 +225,9 @@ class Command(EpicEventsCommand):
         self.update_table.append(
             ["Employee: ", self.object.employee_email])
         self.update_table.append(
-            ["Date: ", self.object.date.strftime("%d/%m/%Y")])
+            ["Start date: ", self.object.start_date_label])
+        self.update_table.append(
+            ["End date: ", self.object.start_date_label])
         super().collect_changes()
 
     def go_back(self):

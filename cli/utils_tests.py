@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import os
 import shutil
 import tempfile
@@ -61,9 +63,12 @@ class EpicEventsTestCase(TestCase):
 
     @staticmethod
     def create_event(contract, employee, name="Evenement test"):
+        start = timezone.now()
+
         return Event.objects.create(
           contract=contract, employee=employee,
-          date=timezone.now(), name=name, location="Paris", max_guests=50, notes="Notes"
+          start_date=start, end_date=start + timedelta(days=1),
+          name=name, location="Paris", max_guests=50, notes="Notes"
         )
 
 
