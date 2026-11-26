@@ -30,7 +30,7 @@ Projet 12 du parcours OpenClassrooms - Epic Events -- développer une architectu
 Epic Events est un programme CLI de gestion d'événements permettant de créer, mettre à jour et supprimer des employés, des clients, des contrats et des événements.
 
 J'ai choisi d'utiliser l'ORM Django pour créer mes modèles, utiliser BaseCommand pour créer, mettre à jour, supprimer et également afficher un menu. En tant qu'outil d'administration, j'ai utilisé l'interface d'administration Django. La base de données est un Postgres SQL.
-Mon système de permissions est intégré dans EpicEventCommand, où j'utilise un attribut de classe 'permission' pour vérifier si l'utilisateur a la permission d'accéder à la commande.
+Mon système de permissions est intégré dans EpicEventCommand, où j'utilise un attribut de classe 'permissions' pour vérifier si l'utilisateur a la permission d'accéder à la commande.
 
 L'authentification est basée sur Django mais pour créer un jeton j'utilise le JWT. Pour intégrer le jeton dans les commandes, il y a un JWTTokenMixin. Ce mixin génère un jeton, vérifie le jeton et gère la connexion et la déconnexion de l'utilisateur.
 
