@@ -36,8 +36,13 @@ class Command(BaseCommand):
     help = "Cette commande crée un superutilisateur."
 
     def handle(self, *args, **options):
-        password = os.environ.get("DJANGO_SUPERUSER_PASSWORD",
-                                  "Admin.EpicEvents24")
+        password = os.environ.get("DJANGO_SUPERUSER_PASSWORD")
+
+        if not password:
+            self.stdout.write(self.style.ERROR(
+                "Définissez DJANGO_SUPERUSER_PASSWORD."))
+            return
+
         try:
             UserModel.objects.create_superuser("admin@mail.com", password)
         except IntegrityError:
