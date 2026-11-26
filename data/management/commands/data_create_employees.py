@@ -43,6 +43,8 @@ class Command(DataCreateCommand):
 
     help = "Cette commande crée 24 employés en tant que données de base."
 
+    DEFAULT_PASSWORD = "TestPassw0rd!"
+
     def get_queryset(self):
         pass
 
@@ -76,7 +78,7 @@ class Command(DataCreateCommand):
             for value in data.values():
                 user = UserModel(
                     email=value["email"],
-                    password=make_password("TestPassw0rd!"))
+                    password=make_password(self.DEFAULT_PASSWORD))
                 users_to_create.append(user)
 
                 employee = Employee(user=user, first_name=value["first_name"],
@@ -94,5 +96,5 @@ class Command(DataCreateCommand):
             for role in ("SA", "SU", "MA"):
                 email = next(v["email"] for v in data.values()
                              if v["role"] == role)
-                self.stdout.write(f"  {role}: {email} / TestPassword!")
+                self.stdout.write(f"  {role}: {email} / {self.DEFAULT_PASSWORD}")
             create_success_message("Users and Employees", "created")
