@@ -83,7 +83,7 @@ class PermissionMatrixTests(JWTTokenTestCase):
                 self.assertEqual(
                   command_class(name).permissions, expected)
 
-    def test_commands_declare_a_know_action(self):
+    def test_commands_declare_a_known_action(self):
         for name in EXPECTED_PERMISSIONS:
             with self.subTest(command=name):
                 self.assertIn(
@@ -128,14 +128,14 @@ class PermissionGuardTests(JWTTokenTestCase):
         employee = self.employees[role]
         FakeCommand().generate_token(employee.user.pk, employee.user.email)
 
-        Klass = command_class(name)
+        klass = command_class(name)
 
         with (
             mock.patch("cli.utils_custom_command.call_command") as menu, mock.patch(
                 "cli.utils_custom_command."
                 "create_permission_denied_message") as denied, mock.
             patch.object(
-                Klass, ACTIONS_METHODS[Klass.action]) as action,
+                klass, ACTIONS_METHODS[klass.action]) as action,
         ):
             try:
                 call_command(name)
