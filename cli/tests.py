@@ -7,8 +7,9 @@ import jwt
 from django.conf import settings
 from django.contrib.auth import get_user_model
 
-from cli.utils_tests import FakeCommand, JWTTokenTestCase, PASSWORD
-from cli.utils_token_mixin import TOKEN_SECRET_KEY
+from cli.utils_tests import (FakeCommand, JWTTokenTestCase,
+                             PASSWORD, LoginAttemptsCommand)
+from cli.utils_token_mixin import TOKEN_SECRET_KEY, JWTTokenMixin
 
 
 UserModel = get_user_model()
@@ -169,7 +170,7 @@ class LoginTests(JWTTokenTestCase):
         command, _ = self.login(self.user.email, "MauvaisPassw0rd!")
 
         self.assertIsNone(command.token)
-        self.assertEqual(command.login_calls, 1)
+        self.assertEqual(command.login_calls, 0)
 
     def test_an_unknown_email_produces_no_token(self):
         command, sortie = self.login("Inconnu@mail", PASSWORD)
@@ -192,3 +193,50 @@ class LoginTests(JWTTokenTestCase):
 
         self.assertIsNone(command.token)
         self.assertIn("Employee does not exist", sortie)
+
+
+class LoginAttemptsTests(JWTTokenTestCase):
+    """Tests de la limite de tentatives de connexion."""
+
+    def attempt(self, password):
+        """
+        Lance le vrai login() avec un mot de passe fixe.
+
+        login() affiche par print() : redirect_stdout est le seul moyen
+        de lire ses messages, et d'empêcher qu'ils polluent la sortie de
+        la suite.
+        """
+        command = LoginAttemptsCommand(
+            {"email": self.user.email, "password": password})
+
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            reussi = command.login()
+
+        return command, reussi, sortie.getvalue()
+
+    def test_a_wrong_password_is_refused_after_three_attempts(self):
+        command, reussi, sortie = self.attempt("MauvaisPassw0rd!")
+
+        self.assertFalse(reussi)
+        self.assertIsNone(command.token)
+        self.assertEqual(command.prompts, JWTTokenMixin.MAX_LOGIN_ATTEMPTS)
+        self.assertIn("Too many failed attempts", sortie)
+
+    def test_the_remaining_attempts_are_announced(self):
+        """
+        Le décompte ne doit pas annoncer « 0 tentative restante » : après
+        la dernière, c'est le message de verrouillage qui s'affiche.
+        """
+        _, _, sortie = self.attempt("MauvaisPassw0rd!")
+
+        self.assertIn("2 attempt(s) left", sortie)
+        self.assertIn("1 attempt(s) left", sortie)
+        self.assertNotIn("0 attempt(s) left", sortie)
+
+    def test_a_correct_password_stops_the_loop_at_once(self):
+        command, reussi, sortie = self.attempt(PASSWORD)
+
+        self.assertTrue(reussi)
+        self.assertIsNotNone(command.token)
+        self.assertEqual(command.prompts, 1)
+        self.assertNotIn("Too many failed attempts", sortie)

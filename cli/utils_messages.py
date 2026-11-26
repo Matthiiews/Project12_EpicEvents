@@ -65,6 +65,16 @@ def create_permission_denied_message():
     print()
 
 
+def create_too_many_attempts_message():
+    """
+    Affiche un message de verrouillage après trop d'essais de connexion.
+    """
+    print()
+    style_text_display(
+        f"{'':^2} Too many failed attempts !", color=RED, bold=True)
+    print()
+
+
 def create_unexpected_error_message():
     """
     Affiche un message d'erreur inattendue, sans détail technique.

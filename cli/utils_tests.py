@@ -97,6 +97,27 @@ class FakeCommand(JWTTokenMixin):
         if self.relogin_user is not None:
             self.token = self.generate_token(
               self.relogin_user.pk, self.relogin_user.email)
+            return True
+
+        return False
+
+
+class LoginAttemptsCommand(JWTTokenMixin):
+    """
+    Double qui conserve le vrai login(), pour éprouver sa boucle.
+
+    FakeCommand remplace login() par un compteur : il ne permet donc pas
+    de vérifier la limite de tentatives. Ici seule la saisie clavier est
+    remplacée, par des identifiants fixes, et les demandes sont comptées.
+    """
+
+    def __init__(self, credentials):
+        self.credentials = credentials
+        self.prompts = 0
+
+    def get_login_data(self):
+        self.prompts += 1
+        return self.credentials
 
 
 class JWTTokenTestCase(EpicEventsTestCase):

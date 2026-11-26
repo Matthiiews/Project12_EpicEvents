@@ -11,7 +11,9 @@ from decouple import config
 from cli.utils_messages import (create_token_error_message,
                                 create_does_not_exists_message,
                                 create_invalid_error_message,
-                                create_success_message
+                                create_success_message,
+                                create_info_message,
+                                create_too_many_attempts_message
                                 )
 
 
@@ -69,6 +71,8 @@ class JWTTokenMixin:
     token = None
     payload = None
     user = None
+
+    MAX_LOGIN_ATTEMPTS = 3
 
     def generate_token(self, user_id, email,
                        expires_data=datetime.timedelta(hours=1)):
@@ -136,25 +140,26 @@ class JWTTokenMixin:
         Vérifiez le jeton JWT et enregistrez la charge utile dans l'attribut
         de classe payload.
 
-        Returns:
-            bool: True si le jeton est vérifié avec succès, False sinon.
+                Un jeton expiré ou invalide déclenche une nouvelle connexion. Si
+        celle-ci échoue, on s'arrête : sans ce garde-fou, get_user()
+        rappellerait verify_token(), qui rappellerait login(), sans fin.
 
-        Raises/redirect:
-            Si le jeton est expiré ou invalide, l'utilisateur sera redirigé
-            pour se connecter à nouveau.
+        ExpiredSignatureError et DecodeError héritent toutes deux
+        d'InvalidTokenError : une seule clause suffit.
+
+        Returns:
+            bool: True si un payload a pu être obtenu, False sinon.
         """
         try:
             self.payload = jwt.decode(
                 self.token, TOKEN_SECRET_KEY, algorithms=["HS256"])
             return True
-        except jwt.ExpiredSignatureError:
-            self.login()
-            self.get_user()
-            return
         except jwt.InvalidTokenError:
-            self.login()
+            if not self.login():
+                return False
+
             self.get_user()
-            return
+            return self.payload is not None
 
     def get_user(self):
         """
@@ -178,13 +183,27 @@ class JWTTokenMixin:
 
     def login(self):
         """
-        Cette méthode de connexion appelle get_login_data pour demander à
-        l'utilisateur son email et son mot de passe.
-        Et dans make_login_changes l'utilisateur sera authentifié et le jeton
-        sera enregistré en tant qu'attribut de classe.
+        Demande les identifiants, au plus MAX_LOGIN_ATTEMPTS fois.
+
+        make_login_changes signalait l'échec en rappelant login()
+        elle-même : chaque saisie fausse empilait deux cadres de plus et
+        rien n'arrêtait la série. Un mot de passe pouvait donc être
+        essayé indéfiniment. La boucle remplace la récursion et borne
+        les essais.
+
+        Returns:
+            bool: True dès qu'un jeton est obtenu, False une fois les
+            tentatives épuisées.
         """
-        data = self.get_login_data()
-        self.make_login_changes(data)
+        for restantes in range(self.MAX_LOGIN_ATTEMPTS - 1, -1, -1):
+            if self.make_login_changes(self.get_login_data()):
+                return True
+
+            if restantes:
+                create_info_message(f"{restantes} attempt(s) left")
+
+        create_too_many_attempts_message()
+        return False
 
     def logout(self):
         """
@@ -220,32 +239,36 @@ class JWTTokenMixin:
         generate_token sera appelée pour générer un jeton. Ce jeton sera
         enregistré dans l'attribut de classe token. Un message de réussite est
         affiché.
-        Raises :
-            Si l'adresse e-mail est incorrecte, une erreur est déclenchée.
+        Chaque échec affiche sa propre cause et rend False. C'est login()
+        qui décide de redemander les identifiants : cette méthode ne se
+        rappelle plus elle-même, sinon rien ne bornerait les essais.
+
+        Returns:
+            bool: True si un jeton a été généré, False sinon.
         """
         email = data["email"]
-        user_exists = UserModel.objects.filter(email=email).exists()
 
-        if user_exists:
-            user = authenticate(email=email, password=data["password"])
-
-            if user is not None:
-                employee = getattr(user, "employee_users", None)
-
-                if employee is None:
-                    create_does_not_exists_message("Employee")
-                    return
-
-                self.token = self.generate_token(user.pk, user.email)
-
-                create_success_message(
-                    f"Employee [Role: {employee.role}]", "logged in"
-                )
-            else:
-                create_invalid_error_message("email or password")
-                self.login()
-        else:
+        if not UserModel.objects.filter(email=email).exists():
             create_does_not_exists_message("Email")
+            return False
+
+        user = authenticate(email=email, password=data["password"])
+
+        if user is None:
+            create_invalid_error_message("email or password")
+            return False
+
+        employee = getattr(user, "employee_users", None)
+
+        if employee is None:
+            create_does_not_exists_message("Employee")
+            return False
+
+        self.token = self.generate_token(user.pk, user.email)
+
+        create_success_message(
+            f"Employee [Role: {employee.role}]", "logged in")
+        return True
 
     def handle(self, *args, **options):
         """
