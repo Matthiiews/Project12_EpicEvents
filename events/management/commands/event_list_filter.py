@@ -111,7 +111,7 @@ class Command(EpicEventsCommand):
         self.fields = [
             "client",
             "start_date",
-            "ens_date",
+            "end_date",
             "name",
             "location",
             "max_guests",
@@ -128,7 +128,7 @@ class Command(EpicEventsCommand):
         self.display_input_title("Enter choice:")
 
         selected_fields = self.multiple_choice_str_input(
-            ("C", "S", "N", "L", "M"),
+            ("C", "S", "E", "N", "L", "M"),
             "Your choice ? [C, S, E, N, L, M]")
         # ascending or descending
         order = self.choice_str_input(

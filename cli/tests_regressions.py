@@ -1,4 +1,8 @@
+import contextlib
+import io
 from unittest import mock
+
+from django.test import SimpleTestCase
 
 from accounts.management.commands.client_list_filter import (
   Command as ClientListFilter)
@@ -10,6 +14,8 @@ from cli.utils_tests import EpicEventsTestCase
 from contracts.models import Contract
 from events.management.commands.event_create import (
   Command as EventCreate)
+from events.management.commands.event_list_filter import (
+  Command as EventListFilter)
 from events.models import Event
 
 
@@ -245,3 +251,57 @@ class EventCreationScopeRegressionTests(EpicEventsTestCase):
 
         self.assertIn(self.support, command.employee)
         self.assertNotIn(self.other, command.employee)
+
+
+class EndDateFilterRegressionTests(SimpleTestCase):
+    """
+    Non-régression du chantier 6f : l'option de tri par date de fin.
+
+    L'ajout de end_date a déclaré « E » dans field_mapping et l'a
+    annoncée dans le tableau comme dans l'invite, mais l'a oubliée dans
+    le tuple d'options de multiple_choice_str_input. La saisie « E »
+    était donc jetée en silence : le tri annoncé était impossible. Le
+    filtre muet de l'invite est ce qui avait caché le défaut.
+
+    Ces deux méthodes ne lisent que des littéraux, d'où SimpleTestCase.
+    """
+
+    def offered_options(self):
+        commande = EventListFilter()
+
+        with (
+            mock.patch.object(
+                EventListFilter, "multiple_choice_str_input",
+                return_value=["S"]) as invite,
+            mock.patch.object(
+                EventListFilter, "choice_str_input", return_value="A"),
+            mock.patch.object(EventListFilter, "display_input_title"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            commande.request_field_selection()
+
+        return invite.call_args.args[0]
+
+    def displayed_fields(self):
+        commande = EventListFilter()
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            commande.choose_attributes()
+
+        return commande.fields
+
+    def test_the_end_date_field_is_not_misspelled(self):
+        champs = self.displayed_fields()
+
+        self.assertIn("end_date", champs)
+        self.assertNotIn("ens_date", champs)
+
+    def test_every_letter_shown_in_the_table_is_accepted(self):
+        """
+        L'invariant qui manquait : le tableau construit une lettre par
+        champ avec field[0].upper(). Chacune doit être acceptée par
+        l'invite, sinon on propose un tri qu'on refuse ensuite.
+        """
+        affichees = {champ[0].upper() for champ in self.displayed_fields()}
+
+        self.assertEqual(affichees, set(self.offered_options()))
