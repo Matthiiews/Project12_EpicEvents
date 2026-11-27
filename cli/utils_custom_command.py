@@ -202,18 +202,23 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
             requis. Par défaut, True.
 
         Returns:
-            str: La saisie de l'utilisateur sous forme de chaîne de caractères.
+            str: La saisie de l'utilisateur, garantie présente dans options.
 
         Notes:
-            Si l'utilisateur entre '' ou ' ', le programme appelle la commande
-            'start' pour sortir.
+            Une saisie hors options est signalée, puis redemandée. La
+            récursion précédente redemandait sans rien dire : l'invite
+            revenait à l'identique et empilait un cadre par essai.
+            Si l'utilisateur entre '' ou ' ', custom_input appelle la
+            commande 'start' pour sortir : la boucle ne peut pas le
+            retenir.
         """
-        value = cls.text_input(label, required)
+        while True:
+            value = cls.text_input(label, required)
 
-        if value not in options:
-            value = cls.choice_str_input(options, label, required)
+            if value in options:
+                return value
 
-        return value
+            create_invalid_error_message("choice")
 
     @classmethod
     def choice_int_input(cls, options, label, required=True):
@@ -260,15 +265,29 @@ class EpicEventsCommand(JWTTokenMixin, BaseCommand):
             requis. Par défaut, True.
 
         Returns:
-            list: La saisie de l'utilisateur sous forme de liste.
+                    Returns:
+            list: Les choix de l'utilisateur, tous présents dans options,
+            sans doublon et dans l'ordre de saisie.
 
         Notes:
-            Si l'utilisateur entre '' ou ' ', le programme appelle la commande
-            'start' pour sortir.
+            Les options sont des lettres uniques : la saisie est donc
+            parcourue caractère par caractère. Les caractères inconnus
+            étaient jetés en silence — « EX » rendait ["E"] et « XYZ »
+            une liste vide, sans un mot, et la commande continuait avec
+            une sélection amputée. Désormais toute la saisie doit être
+            valide, sinon elle est signalée et redemandée.
+            Si l'utilisateur entre '' ou ' ', custom_input appelle la
+            commande 'start' pour sortir : la boucle ne peut pas le
+            retenir.
         """
-        values = cls.text_input(label, required)
+        while True:
+            values = cls.text_input(label, required)
+            choices = [w for w in values if not w.isspace()]
 
-        return [w for w in values if w in options]
+            if choices and all(w in options for w in choices):
+                return list(dict.fromkeys(choices))
+
+            create_invalid_error_message("choice")
 
     @classmethod
     def date_input(cls, label, required=True):
