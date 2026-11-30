@@ -31,5 +31,10 @@ db.sqlite3
 # Jeton d'authentification local
 cli/token.txt
 
+# Rapports de couverture
+.coverage
+.coverage.*
+htmlcov/
+
 # Configuration d'éditeur
 .vscode/
